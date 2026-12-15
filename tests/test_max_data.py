@@ -63,6 +63,27 @@ class MaxDataTests(unittest.TestCase):
             [200002],
         )
 
+    def test_character_and_skin_selection_accepts_numeric_skin_id_directories(self):
+        characters = [
+            {"id": 200016, "init_skin": 401601, "full_fetter_skin": 401602},
+        ]
+        skins = [
+            {"id": 401601, "character_id": 200016, "path": "deco/character/shala"},
+            {"id": 401602, "character_id": 200016, "path": "deco/character/shala_0"},
+            {"id": 401603, "character_id": 200016, "path": "deco/character/shala_alt"},
+        ]
+        bundle_paths = {
+            "MyAssets/deco/character/401601/bighead/bighead.png",
+            "MyAssets/deco/character/401602/bighead/bighead.png",
+        }
+
+        selection = select_character_skin_resources(characters, skins, bundle_paths)
+
+        self.assertEqual(selection["character_ids"], [200016])
+        self.assertEqual(selection["skin_ids"], [401601, 401602])
+        self.assertEqual(selection["excluded"]["skin_missing_bundle"], [401603])
+        self.assertEqual(selection["excluded"]["character_missing_required_skin"], [])
+
     def test_resource_selection_rejects_stale_bundle_audit(self):
         metadata = {
             "issuer": "chs_t",

@@ -132,6 +132,24 @@ def item_ids_with_local_assets(
     return ids_with_local_assets(decorations, localized_images)
 
 
+def _skin_bundle_prefixes(skin_id: int, skin_path: str | None) -> list[str]:
+    """Return candidate asset prefixes for a skin (table path + numeric skin ID dir)."""
+    prefixes: list[str] = []
+    if isinstance(skin_path, str) and skin_path.strip():
+        normalized = _normalized_asset_path(skin_path).strip("/")
+        prefixes.append(f"myassets/{normalized}/")
+        if "/" in normalized:
+            parent = normalized.rsplit("/", 1)[0]
+            id_prefix = f"myassets/{parent}/{skin_id}/"
+        else:
+            id_prefix = f"myassets/deco/character/{skin_id}/"
+    else:
+        id_prefix = f"myassets/deco/character/{skin_id}/"
+    if id_prefix not in prefixes:
+        prefixes.append(id_prefix)
+    return prefixes
+
+
 def select_character_skin_resources(
     characters: list[dict],
     skins: list[dict],
@@ -148,12 +166,12 @@ def select_character_skin_resources(
         skin_path = skin.get("path") if isinstance(skin, dict) else None
         if not isinstance(skin_id, int) or isinstance(skin_id, bool):
             continue
-        prefix = (
-            f"myassets/{_normalized_asset_path(skin_path).strip('/')}/"
-            if isinstance(skin_path, str) and skin_path.strip()
-            else ""
-        )
-        if prefix and any(path.startswith(prefix) for path in normalized_bundle_paths):
+        prefixes = _skin_bundle_prefixes(skin_id, skin_path)
+        if any(
+            path.startswith(prefix)
+            for prefix in prefixes
+            for path in normalized_bundle_paths
+        ):
             skin_ids_with_bundle.append(skin_id)
         else:
             missing_bundle.append(skin_id)
@@ -333,6 +351,13 @@ def set_max_data(resource_audit: Path):
     )
     max_data["emoji"] = {}
     selected_character_ids = set(character_ids)
+    max_data["character_init_skin"] = {
+        character["id"]: character["init_skin"]
+        for character in characters
+        if character.get("id") in selected_character_ids
+        and isinstance(character.get("init_skin"), int)
+        and not isinstance(character.get("init_skin"), bool)
+    }
     for emoji in _read_table("character/emoji.json"):
         if emoji["charid"] in selected_character_ids:
             max_data["emoji"].setdefault(emoji["charid"], []).append(emoji["sub_id"])
